@@ -1,5 +1,16 @@
 # Changelog
 
+## [7.0.0](https://github.com/pogyomo/submode.nvim/compare/v6.4.3...v7.0.0) (2026-12-26)
+
+
+### ⚠ BREAKING CHANGES
+
+* only support neovim >= 0.13.0 ([#46](https://github.com/pogyomo/submode.nvim/issues/46))
+
+### Features
+
+* only support neovim &gt;= 0.13.0 ([#46](https://github.com/pogyomo/submode.nvim/issues/46)) ([0249f37](https://github.com/pogyomo/submode.nvim/commit/0249f37cfbdf2a7f81c37f8328533bb83129803a))
+
 ## [6.4.3](https://github.com/pogyomo/submode.nvim/compare/v6.4.2...v6.4.3) (2026-03-12)
 
 
