@@ -5,31 +5,19 @@
 ---@class KeymapInfo
 ---@field lhs  string
 ---@field rhs  string Empty if opts.callback exist.
----@field opts KeymapOpts
-
----@class KeymapOpts
----@field silent   boolean?
----@field noremap  boolean?
----@field script   boolean?
----@field expr     boolean?
----@field nowait   boolean?
----@field desc     string?
----@field callback function?
----@field replace_keycodes boolean?
-
-local validate = require("submode.validate").validate
+---@field opts vim.api.keyset.keymap
 
 ---@param mode ShortenMode
 ---@param buf  integer? Buffer handle or 0 for current buffer, or nil for global.
 ---@return KeymapInfo[]
 local function get_keymap(mode, buf)
-    validate("mode", mode, function(s)
+    vim.validate("mode", mode, function(s)
         -- stylua: ignore
         return vim.list_contains({
             "n", "v", "x", "s", "o", "i", "l", "c", "t", "!", ""
         }, s)
     end, "n, v, x, s, o, i, l, c, t, ! or ''")
-    validate("buf", buf, { "number", "nil" })
+    vim.validate("buf", buf, { "number", "nil" })
 
     local getter = function(m)
         if buf then

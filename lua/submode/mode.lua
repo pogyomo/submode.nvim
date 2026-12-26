@@ -1,5 +1,3 @@
-local utils = require("submode.utils")
-
 ---Returns current mode
 ---@return string
 local function mode()
@@ -64,7 +62,7 @@ function M.is_terminal_mode()
 end
 
 ---Returns true if current mode is expected mode.
----@param expect ShortenMode shorten mode name.
+---@param expect string shorten mode name.
 ---@return boolean
 function M.check_mode(expect)
     local checkers = {
