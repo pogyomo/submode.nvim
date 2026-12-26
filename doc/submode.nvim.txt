@@ -1,4 +1,5 @@
-*submode.nvim.txt*       For Neovim >= 0.10.0       Last change: 2026 March 12
+*submode.nvim.txt*
+                         For Neovim >= 0.10.0    Last change: 2026 December 26
 
 ==============================================================================
 Table of Contents                             *submode.nvim-table-of-contents*
@@ -29,7 +30,7 @@ recommend you to pin version for prevent unexpected change.
 
 REQUIREMENTS                          *submode.nvim-submode.nvim-requirements*
 
-- Neovim >= 0.10.0
+- Neovim >= 0.13.0
 
 
 INTRODUCTION                          *submode.nvim-submode.nvim-introduction*
@@ -113,7 +114,7 @@ behavior of `1` in `test`, but if we call `submode.del("test", "1")` after
 that, pressing `1` will notify `1`.
 
 
-USE DIFFERENT OF SUBMODE.CREATE AND SUBMODE.SET ~
+DIFFERENT OF SUBMODE.CREATE AND SUBMODE.SET ~
 
 We introduced two type of mappings: default mappings defined by
 `submode.create` and mappings defined by `submode.set`. So, how to use
@@ -164,7 +165,7 @@ EXAMPLES                                  *submode.nvim-submode.nvim-examples*
 
 >lua
     local submode = require("submode")
-    
+
     submode.create("LspOperator", {
         mode = "n",
         enter = "<Space>l",
@@ -183,7 +184,7 @@ EXAMPLES                                  *submode.nvim-submode.nvim-examples*
 
 >lua
     local submode = require("submode")
-    
+
     submode.create("DocReader", {
         mode = "n",
         default = function(register)
@@ -194,7 +195,7 @@ EXAMPLES                                  *submode.nvim-submode.nvim-examples*
             register("q", "<cmd>q<cr>")
         end,
     })
-    
+
     vim.api.nvim_create_augroup("DocReaderAugroup", {})
     vim.api.nvim_create_autocmd("BufEnter", {
         group = "DocReaderAugroup",
@@ -262,7 +263,7 @@ APIS                                          *submode.nvim-submode.nvim-apis*
             - `on_leave: fun()` Executed on same timing as `SubmodeLeavePost`.
         - `default?: function` Callback to register default mappings. Take a following value:
             - `register: fun(lhs: string, rhs: string | function, opts?: table)` When called, this callback register given default mapping to this submode.
-        - `leave_when_mode_changed?: boolean` Whether leave from current submode or not when parent mode is changed i.e. changed normal mode to visual mode. Default is false.
+        - `leave_when_mode_changed?: boolean` Whether leave from current submode or not when parent mode is changed i.e. changed normal mode to visual mode. Default is false.
         - `override_behavior?: string` Behavior when the submode already exist. Accept following strings.
             - `"error"` Throw error. This is default.
             - `"keep"` Keep current submode.
