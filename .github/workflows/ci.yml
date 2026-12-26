@@ -10,13 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     name: generate vimdoc from readme
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: kdheepak/panvimdoc@main
         with:
           vimdoc: submode.nvim
-          version: "Neovim >= 0.10.0"
+          version: "Neovim >= 0.13.0"
           demojify: true
-      - uses: stefanzweifel/git-auto-commit-action@v5
+      - uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "chore(build): auto-generate vimdoc"
           commit_user_name: "github-actions[bot]"
