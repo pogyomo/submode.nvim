@@ -1,5 +1,5 @@
 *submode.nvim.txt*
-                         For Neovim >= 0.10.0    Last change: 2026 December 26
+                         For Neovim >= 0.13.0    Last change: 2026 December 26
 
 ==============================================================================
 Table of Contents                             *submode.nvim-table-of-contents*
