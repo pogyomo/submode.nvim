@@ -1,10 +1,49 @@
-local utils = require("submode.utils")
 local mode = require("submode.mode")
 local snapshot = require("submode.snapshot")
-local validate = require("submode.validate").validate
+
+--- Options for submode.
+---@class SubmodeOpts
+---@field mode ShortenMode
+---@field show_mode? boolean
+---@field mode_name? string | fun():string
+---@field hook? { on_enter?: function, on_leave?: function }
+---@field enter? string | string[]
+---@field leave? string | string[]
+---@field default? fun(register: SubmodeDefaultMappingRegister)
+---@field leave_when_mode_changed? boolean
+---@field override_behavior? "error" | "keep" | "override"
+
+--- Options for submode with optional are completed.
+---@class SubmodeOptsCompleted
+---@field mode ShortenMode
+---@field show_mode boolean
+---@field mode_name string | fun():string
+---@field hook { on_enter: function, on_leave: function }
+---@field enter string[]
+---@field leave string[]
+---@field default fun(mapping: SubmodeDefaultMappingRegister)
+---@field leave_when_mode_changed boolean
+---@field override_behavior "error" | "keep" | "override"
+
+---Combination of lhs and element (rhs and opts).
+---@alias SubmodeMappings table<SubmodeMappingLhs, SubmodeMappingElement>
+---@alias SubmodeMappingLhs string
+
+---Infomation of mapping except lhs.
+---@class SubmodeMappingElement
+---@field rhs string | fun():string?
+---@field opts? vim.keymap.set.Opts
+
+---@alias SubmodeDefaultMappingRegister fun(lhs: string, rhs: string | function, opts: vim.keymap.set.Opts?)
 
 ---Default state of this plugin
 ---@class SubmodeState
+---@field current_mode string Represent current mode, or empty string if not in submode.
+---@field submode_to_opts table<string, SubmodeOptsCompleted> Infomation of the submode.
+---@field submode_to_user_mappings table<string, SubmodeMappings> User mappings of the submode.
+---@field submode_to_default_mappings table<string, SubmodeMappings> Default mappings of the submode.
+---@field snapshot SnapshotManager
+---@field leave_bufs integer[] Buffers where leave key registered.
 local default_state = {
     current_mode = "",
     submode_to_opts = {},
@@ -15,31 +54,14 @@ local default_state = {
 }
 
 ---@class Submode
+---@field state SubmodeState Internal state of submode
 local M = {
     state = vim.deepcopy(default_state),
 }
 
----Create a new submode.
----@param name string Name of this submode.
----@param opts SubmodeOpts Options of this submode.
----@param default? fun(register: SubmodeDefaultMappingRegister) Default mappings register
-function M.create(name, opts, default)
-    validate("name", name, "string")
-    validate("opts", opts, "table")
-    validate("default", default, "function", true)
-
-    local state = M.state
-
-    -- Judge to continue process by checking `override_behavior`.
-    if state.submode_to_opts[name] then
-        if state.submode_to_opts[name].override_behavior == "error" then
-            error(string.format("submode `%s` already exists", name))
-        elseif state.submode_to_opts[name].override_behavior == "keep" then
-            return
-        end
-    end
-
-    ---@type SubmodeOpts
+---@param opts SubmodeOpts
+---@return SubmodeOptsCompleted
+local function complete_opts(opts)
     opts = vim.tbl_deep_extend("keep", opts, {
         show_mode = true,
         enter = {},
@@ -52,13 +74,45 @@ function M.create(name, opts, default)
         leave_when_mode_changed = false,
         override_behavior = "error",
     })
-    state.submode_to_opts[name] = opts
-    state.submode_to_user_mappings[name] = {}
-    state.submode_to_default_mappings[name] = {}
+    if type(opts.enter) == "string" then
+        opts.enter = { opts.enter }
+    end
+    if type(opts.leave) == "string" then
+        opts.leave = { opts.leave }
+    end
+    return opts
+end
 
-    for _, enter in
-        ipairs(utils.listlize(opts.enter) --[=[@as string[]]=])
-    do
+---Create a new submode if not defined, or overridable.
+---@param name string Name of this submode.
+---@param opts SubmodeOpts Options of this submode.
+function M.create(name, opts)
+    vim.validate("name", name, "string")
+    vim.validate("opts", opts, "table")
+
+    -- Judge to continue process by checking `override_behavior`.
+    if M.state.submode_to_opts[name] ~= nil then
+        if M.state.submode_to_opts[name].override_behavior == "error" then
+            error(string.format("submode `%s` already exists", name))
+        elseif M.state.submode_to_opts[name].override_behavior == "keep" then
+            return
+        end
+    end
+
+    -- Register data
+    M.__create(name, complete_opts(opts))
+end
+
+---Create a new submode.
+---@private
+---@param name string
+---@param opts SubmodeOptsCompleted
+function M.__create(name, opts)
+    M.state.submode_to_opts[name] = opts
+    M.state.submode_to_user_mappings[name] = {}
+    M.state.submode_to_default_mappings[name] = {}
+
+    for _, enter in ipairs(opts.enter) do
         vim.keymap.set(opts.mode, enter, function()
             M.enter(name)
         end)
@@ -78,9 +132,9 @@ function M.create(name, opts, default)
     ---@param rhs string | fun():string?
     ---@param opts_ vim.keymap.set.Opts?
     local register = function(lhs, rhs, opts_)
-        validate("lhs", lhs, "string")
-        validate("rhs", rhs, { "string", "function" })
-        validate("opts", opts_, "table", true)
+        vim.validate("lhs", lhs, "string")
+        vim.validate("rhs", rhs, { "string", "function" })
+        vim.validate("opts", opts_, "table", true)
 
         M.state.submode_to_default_mappings[name][lhs] = {
             rhs = rhs,
@@ -88,10 +142,6 @@ function M.create(name, opts, default)
         }
     end
     opts.default(register)
-    if default then
-        vim.deprecate("callback to `submode.create`", "`opts`", "7.0.0", "submode.nvim", false)
-        default(register)
-    end
 end
 
 ---Add a mapping to `name`. Same interface as `vim.keymap.set`.
@@ -100,10 +150,10 @@ end
 ---@param rhs string | fun():string? Rhs of mapping. Can be function.
 ---@param opts? vim.keymap.set.Opts Options of this mapping. Same as `opts` of `vim.keymap.set`.
 function M.set(name, lhs, rhs, opts)
-    validate("name", name, "string")
-    validate("lhs", lhs, "string")
-    validate("rhs", rhs, { "string", "function" })
-    validate("opts", opts, "table", true)
+    vim.validate("name", name, "string")
+    vim.validate("lhs", lhs, "string")
+    vim.validate("rhs", rhs, { "string", "function" })
+    vim.validate("opts", opts, "table", true)
 
     M.state.submode_to_user_mappings[name][lhs] = {
         rhs = rhs,
@@ -120,19 +170,18 @@ end
 ---@param lhs string Lhs of target keymap.
 ---@param opts? vim.keymap.del.Opts Options for this deletion. Same as `opts` in `vim.keymap.del`.
 function M.del(name, lhs, opts)
-    validate("name", name, "string")
-    validate("lhs", lhs, "string")
-    validate("opts", opts, "table", true)
+    vim.validate("name", name, "string")
+    vim.validate("lhs", lhs, "string")
+    vim.validate("opts", opts, "table", true)
 
     if not M.state.submode_to_user_mappings[name][lhs] then
         return
     end
-
     M.state.submode_to_user_mappings[name][lhs] = nil
 
     if M.state.current_mode == name then
         vim.keymap.del(M.state.submode_to_opts[name].mode, lhs, opts)
-        if M.state.submode_to_default_mappings[name][lhs] then
+        if M.state.submode_to_default_mappings[name][lhs] ~= nil then
             vim.keymap.set(
                 M.state.submode_to_opts[name].mode,
                 lhs,
@@ -161,7 +210,7 @@ function M.mode()
         elseif type(opts.mode_name) == "string" then
             return opts.mode_name --[[@as string]]
         else
-            return state.current_mode
+            return curr
         end
     else
         return nil
@@ -171,7 +220,7 @@ end
 ---Enter the submode.
 ---@param name string Name of submode to enter.
 function M.enter(name)
-    validate("name", name, "string")
+    vim.validate("name", name, "string")
 
     local state = M.state
     local opts = state.submode_to_opts[name]
@@ -215,17 +264,15 @@ function M.enter(name)
     end
 
     -- Register leave keys to global and all buffers
-    state.leave_bufs = utils.get_list_bufs()
-    for _, leave in
-        ipairs(utils.listlize(opts.leave) --[=[@as string[]]=])
-    do
-        vim.api.nvim_set_keymap(opts.mode, leave, "", {
+    state.leave_bufs = vim.api.nvim_list_bufs()
+    for _, leave in ipairs(opts.leave) do
+        vim.api.nvim_set_keymap(opts.mode --[[@as string]], leave, "", {
             callback = function()
                 M.leave()
             end,
         })
-        for _, buf in ipairs(utils.get_list_bufs()) do
-            vim.api.nvim_buf_set_keymap(buf, opts.mode, leave, "", {
+        for _, buf in ipairs(vim.api.nvim_list_bufs()) do
+            vim.api.nvim_buf_set_keymap(buf, opts.mode --[[@as string]], leave, "", {
                 callback = function()
                     M.leave()
                 end,
@@ -251,7 +298,7 @@ function M.leave()
     local name = state.current_mode
     local opts = state.submode_to_opts[name]
 
-    if state.current_mode == "" then
+    if name == "" then
         return
     end
 
@@ -264,9 +311,7 @@ function M.leave()
     })
 
     -- Delete leave keys from global and all buffers
-    for _, leave in
-        ipairs(utils.listlize(opts.leave) --[=[@as string[]]=])
-    do
+    for _, leave in ipairs(opts.leave) do
         vim.api.nvim_del_keymap(opts.mode, leave)
         for _, buf in ipairs(state.leave_bufs) do
             if vim.api.nvim_buf_is_valid(buf) then
@@ -277,28 +322,28 @@ function M.leave()
     state.leave_bufs = {}
 
     -- Delete user mappings
-    for lhs, element in pairs(state.submode_to_user_mappings[state.current_mode] or {}) do
-        if element.opts and element.opts.buffer then
-            vim.keymap.del(opts.mode, lhs, { buffer = element.opts.buffer })
+    for lhs, element in pairs(state.submode_to_user_mappings[name] or {}) do
+        if element.opts and element.opts.buf then
+            vim.keymap.del(opts.mode, lhs, { buf = element.opts.buf })
         else
             vim.keymap.del(opts.mode, lhs)
         end
     end
 
     -- Delete default mappings
-    for lhs, element in pairs(state.submode_to_default_mappings[state.current_mode] or {}) do
-        if state.submode_to_user_mappings[name][lhs] then
+    for lhs, element in pairs(state.submode_to_default_mappings[name] or {}) do
+        if state.submode_to_user_mappings[name][lhs] ~= nil then
             goto continue
         end
-        if element.opts and element.opts.buffer then
-            vim.keymap.del(opts.mode, lhs, { buffer = element.opts.buffer })
+        if element.opts and element.opts.buf then
+            vim.keymap.del(opts.mode, lhs, { buf = element.opts.buf })
         else
             vim.keymap.del(opts.mode, lhs)
         end
         ::continue::
     end
 
-    -- Restore previous keymaps from created snapshot
+    -- Restore previous keymaps from snapshot
     state.snapshot:restore(opts.mode)
 
     state.current_mode = ""

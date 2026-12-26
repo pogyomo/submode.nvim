@@ -10,7 +10,7 @@ This plugin is in development stage and breaking changes may occure to apis. We 
 
 ## :clipboard: Requirements
 
-- Neovim >= 0.10.0
+- Neovim >= 0.13.0
 
 ## :notebook: Introduction
 
@@ -76,7 +76,7 @@ One additional notable point is that default mappings created by `submode.create
 
 For example, if we call `submode.set("test", "1", "")`, this disable the behavior of `1` in `test`, but if we call `submode.del("test", "1")` after that, pressing `1` will notify `1`.
 
-### :pinching_hand: Use different of `submode.create` and `submode.set`
+### :pinching_hand: Different of `submode.create` and `submode.set`
 
 We introduced two type of mappings: default mappings defined by `submode.create` and mappings defined by `submode.set`. So, how to use different?
 

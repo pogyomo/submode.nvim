@@ -1,14 +1,11 @@
 local keymap = require("submode.snapshot.keymap")
-local utils = require("submode.utils")
-
----@class SnapshotManager
----@field mode_to_snapshot table<ShortenMode, Snapshot>
 
 ---@class Snapshot
 ---@field global KeymapInfo[]
 ---@field buffer table<integer, KeymapInfo[]>
 
 ---@class SnapshotManager
+---@field mode_to_snapshot table<ShortenMode, Snapshot>
 local M = {}
 
 ---Create a new `SpanshotManager` instance.
@@ -24,7 +21,7 @@ end
 ---Create a snapshot of given mode.
 ---@param mode ShortenMode
 function M:create(mode)
-    local bufs = utils.get_list_bufs()
+    local bufs = vim.api.nvim_list_bufs()
 
     local global = keymap.get_global_keymap(mode)
     local buffer = {}
